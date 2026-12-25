@@ -3,8 +3,8 @@
 # Creates a Startup shortcut so the tray comes back after a reboot, then launches it.
 # Deliberately does NOT need administrator: everything it touches is per-user.
 #
-#   .\install.ps1              install and start
-#   .\install.ps1 -Uninstall   remove the shortcut and stop the tray
+#   powershell -ExecutionPolicy Bypass -File install.ps1              install and start
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall   remove the shortcut and stop the tray
 
 [CmdletBinding()]
 param(
@@ -49,37 +49,17 @@ foreach ($f in @($vbs, $ps1)) {
   if (-not (Test-Path -LiteralPath $f)) { throw "Missing file: $f - run this from inside the cloned repo." }
 }
 
-# Fail early with a useful message rather than letting the tray pop an error box at boot.
-$scrcpy = $null
-if ($env:SCRCPY_HOME -and (Test-Path -LiteralPath (Join-Path $env:SCRCPY_HOME 'scrcpy.exe'))) {
-  $scrcpy = Join-Path $env:SCRCPY_HOME 'scrcpy.exe'
-} else {
-  $cmd = Get-Command 'scrcpy.exe' -ErrorAction SilentlyContinue
-  if ($cmd) { $scrcpy = $cmd.Source }
-  else {
-    foreach ($root in @(
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'),
-        (Join-Path $env:USERPROFILE 'scoop\apps\scrcpy\current'),
-        'C:\ProgramData\chocolatey\lib\scrcpy\tools',
-        (Join-Path $env:ProgramFiles 'scrcpy'),
-        (Join-Path $env:USERPROFILE 'Tools\scrcpy'))) {
-      if (-not (Test-Path -LiteralPath $root)) { continue }
-      $hit = Get-ChildItem -LiteralPath $root -Filter 'scrcpy.exe' -Recurse -File -ErrorAction SilentlyContinue |
-             Select-Object -First 1
-      if ($hit) { $scrcpy = $hit.FullName; break }
-    }
-  }
-}
-
-if ($scrcpy) {
-  Write-Host "  found scrcpy: $scrcpy"
-  try { Write-Host "  $(& $scrcpy --version 2>&1 | Select-Object -First 1)" } catch { }
-} else {
-  Write-Warning '  scrcpy.exe not found.'
+# Fail here with a useful message rather than letting the tray pop an error box at boot.
+$scrcpy, $adb = & $ps1 -Find
+if (-not $scrcpy -or -not $adb) {
+  Write-Warning "  not found: $(@(if (-not $scrcpy) { 'scrcpy.exe' }; if (-not $adb) { 'adb.exe' }) -join ', ')"
   Write-Warning '  Install it first:  winget install Genymobile.scrcpy'
   Write-Warning '  Or point SCRCPY_HOME at your install:  setx SCRCPY_HOME "C:\path\to\scrcpy"'
-  Write-Warning '  Continuing anyway - the tray will tell you the same thing when it starts.'
+  Write-Warning '  Then open a new terminal and run this again. Nothing was installed.'
+  exit 1
 }
+Write-Host "  found scrcpy: $scrcpy"
+try { Write-Host "  $(& $scrcpy --version 2>&1 | Select-Object -First 1)" } catch { }
 
 Stop-Tray | Out-Null
 
@@ -89,7 +69,7 @@ $lnk.TargetPath       = 'wscript.exe'
 $lnk.Arguments        = '"{0}"' -f $vbs
 $lnk.WorkingDirectory = $here
 $lnk.Description      = 'scrcpy-tray - Android device in the Windows tray'
-if ($scrcpy) { $lnk.IconLocation = "$scrcpy,0" }
+$lnk.IconLocation     = "$scrcpy,0"
 $lnk.Save()
 Write-Host "  startup shortcut: $shortcut"
 
