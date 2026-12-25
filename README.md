@@ -25,25 +25,25 @@ the phone with `adb exec-out screencap -p` — full device resolution, no window
 way, straight onto the clipboard.
 
 If you are on Linux or macOS, use [autoadb](https://github.com/rom1v/autoadb) instead —
-it is cross-platform and maintained by the author of scrcpy itself.
+it is cross-platform and written by the author of scrcpy itself.
 
 ## What it does
 
 | | |
 |---|---|
-| **Invisible when idle** | No icon at all while no device is connected |
+| **Invisible when idle** | No icon while no device is connected, except to report an adb problem or show a last message |
 | **Appears on plug** | Reacts to `WM_DEVICECHANGE`, so it shows up as the device enumerates |
 | **Left-click** | Mirror the screen via scrcpy |
 | **Screenshot now** | Full-resolution PNG off the device → saved *and* on the clipboard |
 | **Record screen** | Starts from the menu; while it runs, **Stop recording** sits at the top with the elapsed seconds |
 | **Show scrcpy log** | The output scrcpy would have printed to a console — device picked, renderer, texture size. Errors are there at once; the rest is written when the mirror closes |
 | **Several devices** | Each one gets its own submenu with the same actions |
-| **Explains problems** | When scrcpy stops on an error, a notification says why. `unauthorized`, `offline`, `authorizing` and "adb didn't answer" each get their own message instead of silently looking like "no phone" |
+| **Explains problems** | When scrcpy stops on an error, a notification shows its error line. `unauthorized`, `offline`, `authorizing` and "adb didn't answer" each get their own message instead of silently looking like "no phone" |
 | **One instance** | Named mutex, so the startup shortcut plus a manual launch can't give you two icons |
 
 Stopping a recording sends `WM_CLOSE`, the same thing clicking the window's X does, and
-only force-kills after that is ignored for 8 seconds — scrcpy writes the MP4 `moov` atom
-while shutting down, so a killed recording produces a file no player will open.
+only force-kills if scrcpy has not exited after 8 seconds — it writes the MP4 `moov` atom
+while shutting down, so a killed recording may not play.
 
 Screenshots and recordings go to `<Pictures>\Phone\`, resolved through the real shell
 folder — so if your Pictures is OneDrive-redirected, they land where you actually look
@@ -71,7 +71,8 @@ cd scrcpy-tray
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Without git, use **Code → Download ZIP** and extract it instead of the first line.
+Without git, use **Code → Download ZIP**, extract it, open PowerShell in the folder that
+contains `install.ps1`, and run only the last line.
 
 `install.ps1` finds your scrcpy, creates a Startup shortcut so the tray comes back after
 a reboot, and launches it. Add `-Uninstall` to the same command to undo it.
