@@ -17,32 +17,33 @@ connected, no icon, so the tray stays empty until there is actually something to
 ## Why this exists
 
 scrcpy is a fast, one-shot mirroring tool: you run it, it mirrors, it exits. Two things
-sit just outside that scope — launching it automatically when a phone connects, and
-taking a single screenshot (scrcpy has no capture flag; mirroring the window and
+sit just outside that scope — noticing that a phone was plugged in, and taking a single
+screenshot (scrcpy has no capture flag; mirroring the window and
 screenshotting that costs resolution and picks up window chrome). scrcpy-tray covers
 both natively on Windows: it watches for the device and pulls screenshots straight off
 the phone with `adb exec-out screencap -p` — full device resolution, no window in the
 way, straight onto the clipboard.
 
 If you are on Linux or macOS, use [autoadb](https://github.com/rom1v/autoadb) instead —
-it is cross-platform and maintained by the author of scrcpy itself.
+it is cross-platform and written by the author of scrcpy itself.
 
 ## What it does
 
 | | |
 |---|---|
-| **Invisible when idle** | No icon at all while no device is connected |
+| **Invisible when idle** | No icon while no device is connected, except to report an adb problem or show a last message |
 | **Appears on plug** | Reacts to `WM_DEVICECHANGE`, so it shows up as the device enumerates |
 | **Left-click** | Mirror the screen via scrcpy |
 | **Screenshot now** | Full-resolution PNG off the device → saved *and* on the clipboard |
-| **Record screen** | A toggle: the same menu entry starts it and stops it, showing elapsed seconds while running |
-| **Show scrcpy log** | The output scrcpy would have printed to a console — device picked, renderer, texture size |
-| **Explains problems** | `unauthorized`, `offline`, `authorizing` and "adb didn't answer" each get their own message instead of silently looking like "no phone" |
+| **Record screen** | Starts from the menu; while it runs, **Stop recording** sits at the top with the elapsed seconds |
+| **Show scrcpy log** | The output scrcpy would have printed to a console — device picked, renderer, texture size. Errors are there at once; the rest is written when the mirror closes |
+| **Several devices** | Each one gets its own submenu with the same actions |
+| **Explains problems** | When scrcpy stops on an error, a notification shows its error line. `unauthorized`, `offline`, `authorizing` and "adb didn't answer" each get their own message instead of silently looking like "no phone" |
 | **One instance** | Named mutex, so the startup shortcut plus a manual launch can't give you two icons |
 
 Stopping a recording sends `WM_CLOSE`, the same thing clicking the window's X does, and
-only force-kills after that is ignored for 8 seconds — scrcpy writes the MP4 `moov` atom
-while shutting down, so a killed recording produces a file no player will open.
+only force-kills if scrcpy has not exited after 8 seconds — it writes the MP4 `moov` atom
+while shutting down, so a killed recording may not play.
 
 Screenshots and recordings go to `<Pictures>\Phone\`, resolved through the real shell
 folder — so if your Pictures is OneDrive-redirected, they land where you actually look
@@ -67,11 +68,16 @@ winget install Genymobile.scrcpy
 ```powershell
 git clone https://github.com/augbastos/scrcpy-tray.git
 cd scrcpy-tray
-.\install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
+Without git, use **Code → Download ZIP**, extract it, open PowerShell in the folder that
+contains `install.ps1`, and run only the last line.
+
 `install.ps1` finds your scrcpy, creates a Startup shortcut so the tray comes back after
-a reboot, and launches it. Run `.\install.ps1 -Uninstall` to undo it.
+a reboot, and launches it. Add `-Uninstall` to the same command to undo it.
+`-ExecutionPolicy Bypass` applies to that one run: Windows refuses to run any script
+otherwise, unless you have changed that setting.
 
 For the first USB connection, enable **USB debugging** in the phone's **Developer
 options**, connect it to the PC, unlock the phone, and accept the USB debugging prompt
@@ -87,19 +93,21 @@ wscript.exe scrcpy-tray.vbs
 ### If it can't find scrcpy
 
 It looks, in order: `$env:SCRCPY_HOME`, its own folder, `PATH`, then the usual winget /
-scoop / chocolatey locations. If yours lives somewhere unusual:
+scoop / chocolatey locations. The installer stops if it finds nothing. If yours lives
+somewhere unusual:
 
 ```powershell
 setx SCRCPY_HOME "C:\path\to\scrcpy"
 ```
 
 `setx` does not update the current shell or a running tray. Open a new PowerShell
-session from Start, then rerun `.\install.ps1` to restart the tray with the new value.
+session from Start, then run the install command again to restart the tray with the new
+value.
 
 **adb is resolved next to scrcpy first, on purpose.** scrcpy ships the adb it was tested
 against; picking a different adb off your `PATH` (an Android SDK platform-tools, say) is
-what produces `adb server version doesn't match this client` — the first entry in
-scrcpy's own FAQ.
+what produces `adb server version doesn't match this client`, which scrcpy's FAQ covers
+under "Conflicts between adb versions".
 
 ## How it works
 
@@ -109,6 +117,14 @@ flowchart LR
     B --> C["Left-click: mirror the screen"]
     B --> D["Menu: screenshot to clipboard"]
     B --> E["Menu: start / stop recording"]
+```
+
+## Tests
+
+They use a fake adb and a fake scrcpy, so no phone is needed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -STA -File tests\run.ps1
 ```
 
 ## Prior art
